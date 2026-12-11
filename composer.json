@@ -1,0 +1,41 @@
+{
+  "name": "taketool/llms",
+  "type": "typo3-cms-extension",
+  "description": "Serves /llms.txt per site and language: a cached Markdown index of the main menu for AI agents, configured by site settings",
+  "authors": [
+    {
+      "name": "Martin Keller",
+      "email": "martin.keller@taketool.de",
+      "role": "Developer"
+    }
+  ],
+  "license": "GPL-2.0-or-later",
+  "keywords": [
+    "TYPO3",
+    "TYPO3 extension",
+    "llms.txt",
+    "AI",
+    "LLM",
+    "Markdown",
+    "SEO"
+  ],
+  "require": {
+    "php": "^8.2",
+    "ext-dom": "*",
+    "typo3/cms-core": "^14.3",
+    "typo3/cms-frontend": "^14.3"
+  },
+  "autoload": {
+    "psr-4": {
+      "Taketool\\Llms\\": "Classes"
+    }
+  },
+  "replace": {
+    "typo3-ter/llms": "self.version"
+  },
+  "extra": {
+    "typo3/cms": {
+      "extension-key": "llms"
+    }
+  }
+}

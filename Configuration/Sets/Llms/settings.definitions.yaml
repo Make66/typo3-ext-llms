@@ -1,0 +1,48 @@
+categories:
+  llms: {}
+
+settings:
+  llms.enable:
+    category: llms
+    type: bool
+    default: true
+  llms.title:
+    category: llms
+    type: string
+    default: ''
+  llms.summary:
+    category: llms
+    type: text
+    default: ''
+  llms.details:
+    category: llms
+    type: richtext
+    default: ''
+  llms.levels:
+    category: llms
+    type: int
+    default: 0
+    enum:
+      0: '{label}:settings.llms.levels.auto'
+      1: '1'
+      2: '2'
+      3: '3'
+      4: '4'
+      5: '5'
+  llms.excludePages:
+    category: llms
+    type: string
+    default: ''
+  llms.optional:
+    category: llms
+    type: bool
+    default: true
+  llms.optionalPages:
+    category: llms
+    type: string
+    default: ''
+  llms.pageType:
+    category: llms
+    type: int
+    default: 0
+    readonly: true

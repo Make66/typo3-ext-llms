@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" target-language="de" datatype="plaintext" original="EXT:llms/Configuration/Sets/Llms/labels.xlf" date="2026-12-11T12:00:00Z" product-name="llms">
+        <body>
+            <trans-unit id="categories.llms" resname="categories.llms">
+                <source>llms.txt (AI agents)</source>
+                <target>llms.txt (KI-Agenten)</target>
+            </trans-unit>
+            <trans-unit id="categories.description.llms" resname="categories.description.llms">
+                <source>Markdown overview at /llms.txt for AI agents: title, summary, context and the main menu as a link list.</source>
+                <target>Markdown-Übersicht unter /llms.txt für KI-Agenten: Titel, Kurzbeschreibung, Hinweise und das Hauptmenü als Linkliste.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.enable" resname="settings.llms.enable">
+                <source>Serve /llms.txt</source>
+                <target>/llms.txt ausliefern</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.enable" resname="settings.description.llms.enable">
+                <source>Serves a Markdown overview of this website for AI agents at &lt;base&gt;/llms.txt (per language).</source>
+                <target>Liefert unter &lt;Basis&gt;/llms.txt (je Sprache) eine Markdown-Übersicht dieser Website für KI-Agenten aus.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.title" resname="settings.llms.title">
+                <source>Title (H1)</source>
+                <target>Titel (H1)</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.title" resname="settings.description.llms.title">
+                <source>Empty: website title of the site configuration, else the title of the root page.</source>
+                <target>Leer: Website-Titel aus der Site-Konfiguration, sonst der Titel der Startseite.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.summary" resname="settings.llms.summary">
+                <source>Summary (one or two sentences)</source>
+                <target>Kurzbeschreibung (ein bis zwei Sätze)</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.summary" resname="settings.description.llms.summary">
+                <source>What this website or organisation is. Shown as a quote below the title. Empty: SEO description of the root page.</source>
+                <target>Was diese Website bzw. Organisation ist. Erscheint als Zitat unter dem Titel. Leer: SEO-Beschreibung der Startseite.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.details" resname="settings.llms.details">
+                <source>Additional context</source>
+                <target>Zusätzliche Hinweise</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.details" resname="settings.description.llms.details">
+                <source>Key facts or caveats for AI agents, e.g. opening hours, responsibilities, "all prices in EUR". Converted to Markdown; headings become bold text.</source>
+                <target>Wichtige Fakten oder Hinweise für KI-Agenten, z. B. Öffnungszeiten, Zuständigkeiten, "alle Preise in EUR". Wird in Markdown umgewandelt; Überschriften werden zu fettem Text.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.levels" resname="settings.llms.levels">
+                <source>Menu levels</source>
+                <target>Menüebenen</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.levels" resname="settings.description.llms.levels">
+                <source>How many levels of the main menu are listed. Automatic: same depth as the main navigation if the site package provides it, else 3.</source>
+                <target>Wie viele Ebenen des Hauptmenüs aufgelistet werden. Automatisch: gleiche Tiefe wie die Hauptnavigation, sofern das Sitepackage sie liefert, sonst 3.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.levels.auto" resname="settings.llms.levels.auto">
+                <source>Automatic (main navigation)</source>
+                <target>Automatisch (wie Hauptnavigation)</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.excludePages" resname="settings.llms.excludePages">
+                <source>Exclude pages</source>
+                <target>Seiten ausschließen</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.excludePages" resname="settings.description.llms.excludePages">
+                <source>Comma-separated page uids. These pages and their subpages are not listed.</source>
+                <target>Kommagetrennte Seiten-IDs. Diese Seiten und ihre Unterseiten werden nicht aufgeführt.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.optional" resname="settings.llms.optional">
+                <source>"Optional" section</source>
+                <target>Abschnitt "Optional"</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.optional" resname="settings.description.llms.optional">
+                <source>Lists secondary links agents may skip (imprint, privacy, …): the pages below and, depending on the site package, the meta and footer navigation.</source>
+                <target>Listet nachrangige Links, die Agenten überspringen dürfen (Impressum, Datenschutz, …): die Seiten unten und, je nach Sitepackage, Meta- und Footer-Navigation.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.optionalPages" resname="settings.llms.optionalPages">
+                <source>Additional optional pages</source>
+                <target>Weitere optionale Seiten</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.optionalPages" resname="settings.description.llms.optionalPages">
+                <source>Comma-separated page uids listed in the "Optional" section and not in the menu sections.</source>
+                <target>Kommagetrennte Seiten-IDs, die im Abschnitt "Optional" statt in den Menüabschnitten stehen.</target>
+            </trans-unit>
+            <trans-unit id="settings.llms.pageType" resname="settings.llms.pageType">
+                <source>Page type of the links</source>
+                <target>Seitentyp der Links</target>
+            </trans-unit>
+            <trans-unit id="settings.description.llms.pageType" resname="settings.description.llms.pageType">
+                <source>typeNum added to every page link (e.g. a reduced page version). 0: normal page URL. Set by the integrator in a site set.</source>
+                <target>typeNum, der an jeden Seitenlink angehängt wird (z. B. eine reduzierte Seitenversion). 0: normale Seiten-URL. Wird vom Integrator in einem Site-Set gesetzt.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>
