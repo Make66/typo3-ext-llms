@@ -36,6 +36,9 @@
   "extra": {
     "typo3/cms": {
       "extension-key": "llms"
+    },
+    "branch-alias": {
+      "dev-main": "1.x-dev"
     }
   }
 }
