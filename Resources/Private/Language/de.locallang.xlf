@@ -6,6 +6,14 @@
                 <source>More pages</source>
                 <target>Weitere Seiten</target>
             </trans-unit>
+            <trans-unit id="fullText.title" resname="fullText.title">
+                <source>Full text of all pages</source>
+                <target>Volltext aller Seiten</target>
+            </trans-unit>
+            <trans-unit id="fullText.note" resname="fullText.note">
+                <source>all pages listed above with their content as Markdown in one file</source>
+                <target>alle oben aufgeführten Seiten mit Inhalt als Markdown in einer Datei</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

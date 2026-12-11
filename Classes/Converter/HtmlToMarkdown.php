@@ -6,36 +6,79 @@ namespace Taketool\Llms\Converter;
 
 final class HtmlToMarkdown
 {
+    private const DROPPED_TAGS = [
+        'script', 'style', 'img', 'iframe', 'nav', 'form', 'button', 'input', 'select', 'textarea',
+        'noscript', 'svg', 'template', 'video', 'audio', 'canvas', 'object',
+    ];
+
     /** @var callable(string): ?string|null */
     private $linkResolver = null;
+    private int $headingShift = 0;
 
     /**
      * @param callable(string): ?string|null $linkResolver
      */
-    public function convert(string $html, ?callable $linkResolver = null): string
+    public function convertDocument(string $document, ?callable $linkResolver = null, int $headingShift = 1): string
+    {
+        $dom = $this->load($document, false);
+        $root = $dom->getElementsByTagName('main')->item(0) ?? $dom->getElementsByTagName('body')->item(0);
+        if ($root === null) {
+            return '';
+        }
+        $firstHeading = $root->getElementsByTagName('h1')->item(0);
+        $firstHeading?->parentNode?->removeChild($firstHeading);
+        return $this->render($root, $linkResolver, $headingShift);
+    }
+
+    /**
+     * @param callable(string): ?string|null $linkResolver
+     */
+    public function convert(string $html, ?callable $linkResolver = null, int $headingShift = 0): string
     {
         if (trim(strip_tags($html)) === '') {
             return '';
         }
-        $this->linkResolver = $linkResolver;
-
-        $document = new \DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        $document->loadHTML(
-            '<?xml encoding="utf-8"?><div>' . $html . '</div>',
-            LIBXML_NONET | LIBXML_HTML_NODEFDTD | LIBXML_HTML_NOIMPLIED
-        );
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
+        $document = $this->load('<div>' . $html . '</div>', true);
         $root = $document->getElementsByTagName('div')->item(0);
         if ($root === null) {
             return '';
         }
+        return $this->render($root, $linkResolver, $headingShift);
+    }
+
+    /**
+     * @param callable(string): ?string|null $linkResolver
+     */
+    private function render(\DOMNode $root, ?callable $linkResolver, int $headingShift): string
+    {
+        $this->linkResolver = $linkResolver;
+        $this->headingShift = max(0, $headingShift);
         $markdown = $this->renderChildren($root, 0);
         $lines = array_map(rtrim(...), explode("\n", $markdown));
         $markdown = preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)) ?? '';
         return trim($markdown);
+    }
+
+    private function load(string $html, bool $fragment): \DOMDocument
+    {
+        $document = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML(
+            '<?xml encoding="utf-8"?>' . $html,
+            LIBXML_NONET | LIBXML_HTML_NODEFDTD | ($fragment ? LIBXML_HTML_NOIMPLIED : 0)
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        return $document;
+    }
+
+    private function heading(string $tag, string $content, int $listDepth): string
+    {
+        if ($this->headingShift === 0 || $listDepth > 0) {
+            return $this->block($this->wrap('**', $content));
+        }
+        $level = min(6, max(2, (int)substr($tag, 1)) + $this->headingShift);
+        return $content === '' ? '' : $this->block(str_repeat('#', $level) . ' ' . $content);
     }
 
     private function renderChildren(\DOMNode $node, int $listDepth): string
@@ -50,18 +93,20 @@ final class HtmlToMarkdown
     private function renderNode(\DOMNode $node, int $listDepth): string
     {
         if ($node instanceof \DOMText) {
-            return preg_replace('/\s+/u', ' ', $node->nodeValue ?? '') ?? '';
+            return preg_replace('/[\s\x{00A0}]+/u', ' ', $node->nodeValue ?? '') ?? '';
         }
         if (!$node instanceof \DOMElement) {
             return '';
         }
         $tag = strtolower($node->tagName);
+        if (in_array($tag, self::DROPPED_TAGS, true)) {
+            return '';
+        }
         return match ($tag) {
-            'script', 'style', 'img', 'iframe' => '',
             'br' => "\n",
             'hr' => "\n\n---\n\n",
             'p', 'div', 'section', 'article', 'figure', 'figcaption', 'address' => $this->block(trim($this->renderChildren($node, $listDepth))),
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->block($this->wrap('**', trim($this->renderChildren($node, $listDepth)))),
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->heading($tag, trim($this->renderChildren($node, $listDepth)), $listDepth),
             'strong', 'b' => $this->wrap('**', $this->renderChildren($node, $listDepth)),
             'em', 'i' => $this->wrap('*', $this->renderChildren($node, $listDepth)),
             'code' => $this->wrap('`', $node->textContent),

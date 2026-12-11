@@ -9,8 +9,12 @@ use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Taketool\Llms\Converter\HtmlToMarkdown;
 use Taketool\Llms\Event\ModifyLlmsTxtSourcesEvent;
+use Taketool\Llms\Storage\FullTextStorage;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\LanguageAspectFactory;
+use TYPO3\CMS\Core\Context\UserAspect;
+use TYPO3\CMS\Core\Context\VisibilityAspect;
+use TYPO3\CMS\Core\Context\WorkspaceAspect;
 use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\LinkHandling\LinkService;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
@@ -50,6 +54,7 @@ final class LlmsTxtBuilder implements LoggerAwareInterface
         private readonly LanguageServiceFactory $languageServiceFactory,
         private readonly HtmlToMarkdown $htmlToMarkdown,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly FullTextStorage $fullTextStorage,
     ) {}
 
     /**
@@ -57,11 +62,54 @@ final class LlmsTxtBuilder implements LoggerAwareInterface
      */
     public function build(Site $site, SiteLanguage $language): array
     {
+        $index = $this->collectIndex($site, $language);
+        $optional = $index['optional'];
+        if ((bool)$site->getSettings()->get('llms.full.enable', false) && $this->fullTextStorage->exists($site, $language)) {
+            $languageService = $this->languageServiceFactory->createFromSiteLanguage($language);
+            $label = $languageService->sL(self::LLL . 'fullText.title') ?: 'Full text of all pages';
+            $note = $languageService->sL(self::LLL . 'fullText.note');
+            array_unshift($optional, [
+                'uid' => 0,
+                'targetUid' => 0,
+                'title' => $label,
+                'url' => $this->absolute(rtrim($language->getBase()->getPath(), '/') . '/' . FullTextStorage::FILE_NAME),
+                'note' => $note,
+                'external' => false,
+                'children' => [],
+            ]);
+        }
+
+        $levels = $index['levels'];
+        do {
+            $this->renderedUrls = [];
+            $content = $index['header'] . $this->renderMenu(self::prune($index['menu'], $levels)) . $this->renderOptional($optional);
+        } while (strlen($content) > self::MAX_BYTES && --$levels >= 1);
+        if ($levels < $index['levels']) {
+            $this->logger?->notice('llms.txt of site "{site}" exceeds {max} bytes, menu reduced from {wanted} to {levels} levels', [
+                'site' => $site->getIdentifier(),
+                'max' => self::MAX_BYTES,
+                'wanted' => $index['levels'],
+                'levels' => max(1, $levels),
+            ]);
+        }
+
+        return ['content' => rtrim($content) . "\n", 'tags' => $index['tags']];
+    }
+
+    /**
+     * @return array{header: string, menu: list<array>, optional: list<array>, levels: int, tags: list<string>}
+     */
+    public function collectIndex(Site $site, SiteLanguage $language): array
+    {
         $this->site = $site;
         $this->language = $language;
         $this->tags = [];
         $context = clone GeneralUtility::makeInstance(Context::class);
         $context->setAspect('language', LanguageAspectFactory::createFromSiteLanguage($language));
+        $context->setAspect('visibility', new VisibilityAspect());
+        $context->setAspect('frontend.user', new UserAspect());
+        $context->setAspect('backend.user', new UserAspect());
+        $context->setAspect('workspace', new WorkspaceAspect(0));
         $this->pageRepository = GeneralUtility::makeInstance(PageRepository::class, $context);
 
         $settings = $site->getSettings();
@@ -88,22 +136,25 @@ final class LlmsTxtBuilder implements LoggerAwareInterface
             $this->excluded[$node['uid']] = true;
         }
 
-        $header = $this->renderHeader($rootPage);
-        $wantedLevels = $levels;
-        do {
-            $this->renderedUrls = [];
-            $content = $header . $this->renderMenu($this->collect($rootPageId, 1, $levels)) . $this->renderOptional($optional);
-        } while (strlen($content) > self::MAX_BYTES && --$levels >= 1);
-        if ($levels < $wantedLevels) {
-            $this->logger?->notice('llms.txt of site "{site}" exceeds {max} bytes, menu reduced from {wanted} to {levels} levels', [
-                'site' => $site->getIdentifier(),
-                'max' => self::MAX_BYTES,
-                'wanted' => $wantedLevels,
-                'levels' => max(1, $levels),
-            ]);
-        }
+        return [
+            'header' => $this->renderHeader($rootPage),
+            'menu' => $this->collect($rootPageId, 1, $levels),
+            'optional' => $optional,
+            'levels' => $levels,
+            'tags' => array_values($this->tags),
+        ];
+    }
 
-        return ['content' => rtrim($content) . "\n", 'tags' => array_values($this->tags)];
+    /**
+     * @param list<array> $nodes
+     * @return list<array>
+     */
+    private static function prune(array $nodes, int $levels): array
+    {
+        return array_map(
+            static fn(array $node): array => ['children' => $levels > 1 ? self::prune($node['children'], $levels - 1) : []] + $node,
+            $nodes
+        );
     }
 
     private function renderHeader(array $rootPage): string
@@ -200,27 +251,32 @@ final class LlmsTxtBuilder implements LoggerAwareInterface
 
     private function buildNode(array $page): ?array
     {
-        $url = $this->pageUrl($page);
-        if ($url === null) {
+        $link = $this->pageUrl($page);
+        if ($link === null) {
             return null;
         }
         $uid = (int)$page['uid'];
         $this->addTag($uid);
         return [
             'uid' => $uid,
+            'targetUid' => $link['target'],
             'title' => $this->oneLine((string)($page['nav_title'] ?: $page['title'])),
-            'url' => $url,
+            'url' => $link['url'],
             'note' => $this->note($page),
+            'external' => (int)$page['doktype'] === PageRepository::DOKTYPE_LINK,
             'children' => [],
         ];
     }
 
-    private function pageUrl(array $page): ?string
+    /**
+     * @return array{url: string, target: int}|null
+     */
+    private function pageUrl(array $page): ?array
     {
         $doktype = (int)$page['doktype'];
         if ($doktype === PageRepository::DOKTYPE_LINK) {
             $url = trim((string)($page['url'] ?? ''));
-            return $url === '' ? null : $this->absolute($url);
+            return $url === '' ? null : ['url' => $this->absolute($url), 'target' => 0];
         }
         $targetUid = (int)$page['uid'];
         if ($doktype === PageRepository::DOKTYPE_SHORTCUT) {
@@ -236,7 +292,8 @@ final class LlmsTxtBuilder implements LoggerAwareInterface
             $targetUid = (int)$target['uid'];
             $this->addTag($targetUid);
         }
-        return $this->pageLink($targetUid);
+        $url = $this->pageLink($targetUid);
+        return $url === null ? null : ['url' => $url, 'target' => $targetUid];
     }
 
     private function pageLink(int $pageUid, string $fragment = ''): ?string

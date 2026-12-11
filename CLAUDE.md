@@ -1,6 +1,6 @@
 # llms
 
-`taketool/llms` (extension key `llms`) serves `/llms.txt` per site and
+`taketool/llms` (extension key `llms`) serves `/llms.txt` and the opt-in `/llms-full.txt` (command `llms:generate`) per site and
 language: a cached Markdown index of the menu for AI agents. Site set
 `taketool/llms`, settings `llms.*`.
 

@@ -14,6 +14,7 @@ use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Taketool\Llms\Generator\LlmsTxtBuilder;
+use Taketool\Llms\Storage\FullTextStorage;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
@@ -32,6 +33,7 @@ final class LlmsTxtMiddleware implements MiddlewareInterface, LoggerAwareInterfa
         private readonly CacheManager $cacheManager,
         private readonly ResponseFactoryInterface $responseFactory,
         private readonly StreamFactoryInterface $streamFactory,
+        private readonly FullTextStorage $fullTextStorage,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -41,29 +43,20 @@ final class LlmsTxtMiddleware implements MiddlewareInterface, LoggerAwareInterfa
         if (!$site instanceof Site
             || !$language instanceof SiteLanguage
             || !in_array($request->getMethod(), ['GET', 'HEAD'], true)
-            || $request->getUri()->getPath() !== rtrim($language->getBase()->getPath(), '/') . '/' . self::FILE_NAME
             || !(bool)$site->getSettings()->get('llms.enable', false)
         ) {
             return $handler->handle($request);
         }
-
-        $cache = $this->cacheManager->getCache('pages');
-        $siteTag = 'llms_txt_' . md5($site->getIdentifier());
-        $cacheIdentifier = $siteTag . '_' . $language->getLanguageId();
-        $content = $cache->get($cacheIdentifier);
-        if (!is_string($content)) {
-            try {
-                $result = $this->builder->build($site, $language);
-            } catch (\Throwable $e) {
-                $this->logger?->error('llms.txt for site "{site}" could not be built: {message}', [
-                    'site' => $site->getIdentifier(),
-                    'message' => $e->getMessage(),
-                    'exception' => $e,
-                ]);
-                return $handler->handle($request);
-            }
-            $content = $result['content'];
-            $cache->set($cacheIdentifier, $content, ['llms_txt', $siteTag, ...$result['tags']], self::CACHE_LIFETIME);
+        $basePath = rtrim($language->getBase()->getPath(), '/') . '/';
+        $content = match ($request->getUri()->getPath()) {
+            $basePath . self::FILE_NAME => $this->llmsTxt($site, $language),
+            $basePath . FullTextStorage::FILE_NAME => (bool)$site->getSettings()->get('llms.full.enable', false)
+                ? $this->fullTextStorage->read($site, $language)
+                : null,
+            default => null,
+        };
+        if ($content === null) {
+            return $handler->handle($request);
         }
 
         $etag = '"' . md5($content) . '"';
@@ -83,5 +76,28 @@ final class LlmsTxtMiddleware implements MiddlewareInterface, LoggerAwareInterfa
             return $response->withHeader('Content-Length', (string)strlen($content));
         }
         return $response->withBody($this->streamFactory->createStream($content));
+    }
+
+    private function llmsTxt(Site $site, SiteLanguage $language): ?string
+    {
+        $cache = $this->cacheManager->getCache('pages');
+        $siteTag = 'llms_txt_' . md5($site->getIdentifier());
+        $cacheIdentifier = $siteTag . '_' . $language->getLanguageId();
+        $content = $cache->get($cacheIdentifier);
+        if (is_string($content)) {
+            return $content;
+        }
+        try {
+            $result = $this->builder->build($site, $language);
+        } catch (\Throwable $e) {
+            $this->logger?->error('llms.txt for site "{site}" could not be built: {message}', [
+                'site' => $site->getIdentifier(),
+                'message' => $e->getMessage(),
+                'exception' => $e,
+            ]);
+            return null;
+        }
+        $cache->set($cacheIdentifier, $result['content'], ['llms_txt', $siteTag, ...$result['tags']], self::CACHE_LIFETIME);
+        return $result['content'];
     }
 }

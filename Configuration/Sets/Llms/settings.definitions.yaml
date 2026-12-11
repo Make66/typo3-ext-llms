@@ -41,6 +41,10 @@ settings:
     category: llms
     type: string
     default: ''
+  llms.full.enable:
+    category: llms
+    type: bool
+    default: false
   llms.pageType:
     category: llms
     type: int
